@@ -7,7 +7,7 @@ set -euo pipefail
 
 GAME_NAME="oma-roids"
 DISPLAY_NAME="OMA-ROIDS"
-COMMENT="Classic asteroids arcade game with Omarchy theme integration"
+COMMENT="Classic vector arcade shooter with Omarchy theme integration"
 REPO_URL="https://github.com/28allday/oma-roids.git"
 
 INSTALL_DIR="$HOME/.local/share/$GAME_NAME"

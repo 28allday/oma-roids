@@ -1,6 +1,6 @@
 # OMA-ROIDS
 
-A classic Asteroids arcade game built with Love2D for [Omarchy](https://omarchy.org/) Linux.
+A classic vector arcade shooter built with Love2D for [Omarchy](https://omarchy.org/) Linux.
 
 Vector wireframe aesthetic that auto-detects your Omarchy system theme and font — the game matches your desktop.
 
@@ -39,9 +39,9 @@ oma-roids-uninstall
 
 ## Gameplay
 
-- Destroy asteroids — large ones split into medium, medium into small
+- Destroy the rocks — large ones split into medium, medium into small
 - Dodge and shoot UFO saucers for bonus points
-- Screen wraps for ship and asteroids, bullets expire at edges
+- Screen wraps for ship and rocks, bullets expire at edges
 - Extra life every 10,000 points
 - Persistent high scores with 3-letter initial entry
 
@@ -49,9 +49,9 @@ oma-roids-uninstall
 
 | Target | Points |
 |--------|--------|
-| Large asteroid | 20 |
-| Medium asteroid | 50 |
-| Small asteroid | 100 |
+| Large rock | 20 |
+| Medium rock | 50 |
+| Small rock | 100 |
 | Large saucer | 200 |
 | Small saucer | 1,000 |
 
@@ -74,6 +74,14 @@ git clone https://github.com/28allday/oma-roids.git
 cd oma-roids
 love .
 ```
+
+## Credit
+
+Everything here is original work. The rock shapes are generated at runtime, the
+sounds are synthesised in `audio/sounds.lua` rather than sampled, and the
+colours and font come from your own Omarchy theme. Nothing is derived from any
+commercial game's data, artwork or audio, and this project is not affiliated
+with or endorsed by any arcade-game publisher.
 
 ## License
 
