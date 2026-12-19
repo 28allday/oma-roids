@@ -15,11 +15,10 @@ local Sounds = require("audio.sounds")
 local beat = {
     timer = 0,
     which = 1,  -- alternates 1 and 2
-    waveStartCount = 4,
+    waveStartWork = 28,
 }
 
 -- Thrust sound state
-local thrustPlaying = false
 local thrustTimer = 0
 
 -- Wave transition
@@ -30,8 +29,7 @@ local WAVE_DELAY_TIME = 2.0
 local respawnDelay = 0
 local RESPAWN_DELAY_TIME = 2.0
 
--- Title screen asteroids (decorative)
-local titleAsteroidsInited = false
+local MAX_DT = 1 / 30  -- longer frames are stepped as if they took this long
 
 local function startGame()
     World.state = "playing"
@@ -40,6 +38,7 @@ local function startGame()
     World.lives = 3
     World.nextExtraLife = 10000
     World.gameOverTimer = 0
+    World.extraLifeAwarded = false
 
     Ship.init()
     AsteroidsMod.clear()
@@ -48,7 +47,7 @@ local function startGame()
     Particles.clear()
 
     AsteroidsMod.spawnWave(1)
-    beat.waveStartCount = AsteroidsMod.count()
+    beat.waveStartWork = AsteroidsMod.remainingWork()
     beat.timer = 0
     beat.which = 1
     waveDelay = 0
@@ -57,11 +56,37 @@ local function startGame()
     Sounds.play("beat1")
 end
 
+-- Tempo follows how much of the wave is left to shoot, so it only ever
+-- speeds up as the field is cleared.
 local function getBeatInterval()
-    local total = math.max(beat.waveStartCount, 1)
-    local remaining = math.max(AsteroidsMod.count(), 0)
-    local ratio = remaining / total
-    return 0.1 + 0.7 * ratio
+    local total = math.max(beat.waveStartWork, 1)
+    local ratio = math.min(AsteroidsMod.remainingWork() / total, 1)
+    return 0.15 + 0.65 * ratio
+end
+
+local function toTitle()
+    World.highScore = HighScores.getHighest()
+    World.state = "title"
+    AsteroidsMod.clear()
+    AsteroidsMod.spawnWave(1)  -- decorative title rocks
+end
+
+local function enterGameOver(timer)
+    World.state = "game_over"
+    World.gameOverTimer = timer or 0
+    Bullets.clear()
+    Saucers.clear()
+    Sounds.hum(nil)
+end
+
+-- Leave the game-over screen: initials entry if the score qualifies.
+local function finishRun()
+    if HighScores.isHighScore(World.score) then
+        World.state = "high_score_entry"
+        HighScores.startEntry(World.score)
+    else
+        toTitle()
+    end
 end
 
 local function drawGameWorld()
@@ -149,6 +174,7 @@ function love.load()
     love.mouse.setVisible(false)
     love.graphics.setBackgroundColor(0, 0, 0)
     love.graphics.setLineStyle("smooth")
+    math.randomseed(os.time())  -- LÖVE only seeds love.math, not math.random
     Palette.loadFromSystem()
     World.resize(love.graphics.getDimensions())
     Fonts.init(World.scale)
@@ -168,6 +194,7 @@ function love.resize(w, h)
 end
 
 function love.update(dt)
+    dt = math.min(dt, MAX_DT)
     World.ensureScale()
 
     if World.state == "title" then
@@ -199,10 +226,12 @@ function love.update(dt)
         Saucers.update(dt, s.x, s.y)
         Particles.update(dt)
 
-        -- Beat timer
+        -- Beat timer (silent once the field is clear)
         beat.timer = beat.timer + dt
         local interval = getBeatInterval()
-        if beat.timer >= interval then
+        if AsteroidsMod.count() == 0 then
+            beat.timer = 0
+        elseif beat.timer >= interval then
             beat.timer = 0
             if beat.which == 1 then
                 Sounds.play("beat1")
@@ -225,7 +254,8 @@ function love.update(dt)
                 if circleCollision(b.x, b.y, 2, a.x, a.y, a.radius) then
                     local result = AsteroidsMod.destroy(ai)
                     if result then
-                        World.addScore(result.points)
+                        -- Only the player's own shots score
+                        if b.owner == "player" then World.addScore(result.points) end
                         local expSize = result.size == "large" and 12 or (result.size == "medium" and 8 or 5)
                         Particles.spawnExplosion(result.x, result.y, expSize, 80)
                         Sounds.play("explode_" .. result.size)
@@ -317,9 +347,7 @@ function love.update(dt)
                         Ship.respawn()
                     end
                 else
-                    -- Game over
-                    World.state = "game_over"
-                    World.gameOverTimer = 0
+                    enterGameOver()
                     Sounds.play("ship_explode")
                 end
             end
@@ -331,11 +359,27 @@ function love.update(dt)
             if waveDelay >= WAVE_DELAY_TIME then
                 waveDelay = 0
                 World.wave = World.wave + 1
-                AsteroidsMod.spawnWave(World.wave)
-                beat.waveStartCount = AsteroidsMod.count()
+                -- Keep the new rocks away from wherever the ship is now
+                if s.alive then
+                    AsteroidsMod.spawnWave(World.wave, s.x, s.y)
+                else
+                    AsteroidsMod.spawnWave(World.wave)
+                end
+                beat.waveStartWork = AsteroidsMod.remainingWork()
+                beat.timer = 0
             end
         else
             waveDelay = 0
+        end
+
+        if World.extraLifeAwarded then
+            World.extraLifeAwarded = false
+            Sounds.play("extra_life")
+        end
+
+        if World.state == "playing" then
+            local sc = Saucers.get()
+            Sounds.hum(sc and ("saucer_" .. sc.size) or nil)
         end
 
     elseif World.state == "game_over" then
@@ -392,7 +436,7 @@ function love.draw()
             love.graphics.printf("SCORE: " .. string.format("%06d", World.score), 0, midY + Fonts.large:getHeight() + 8, sw, "center")
         end
 
-        if World.gameOverTimer > 2.5 then
+        if World.gameOverTimer > 2.0 then
             local pulse = 0.3 + math.sin(t * 3) * 0.3
             love.graphics.setFont(Fonts.small)
             love.graphics.setColor(p.bright[1], p.bright[2], p.bright[3], pulse + 0.2)
@@ -403,19 +447,14 @@ end
 
 function love.keypressed(key)
     if World.state == "title" then
-        if key == "return" then startGame() end
+        if key == "return" or key == "kpenter" then startGame() end
         if key == "escape" then love.event.quit() end
         return
     end
 
     if World.state == "high_score_entry" then
         local result = HighScores.keypressedEntry(key)
-        if result == "done" then
-            World.highScore = HighScores.getHighest()
-            World.state = "title"
-            AsteroidsMod.clear()
-            AsteroidsMod.spawnWave(1)  -- decorative title asteroids
-        end
+        if result == "done" then toTitle() end
         return
     end
 
@@ -441,29 +480,17 @@ function love.keypressed(key)
                 respawnDelay = RESPAWN_DELAY_TIME
             end
         end
+
+        -- Esc ends the run instead of quitting, so the score isn't lost
+        if key == "escape" then enterGameOver(2.0) end
+        return
     end
 
     if World.state == "game_over" then
-        if key == "return" and World.gameOverTimer > 2.0 then
-            if HighScores.isHighScore(World.score) then
-                World.state = "high_score_entry"
-                HighScores.startEntry(World.score)
-            else
-                World.state = "title"
-                AsteroidsMod.clear()
-                AsteroidsMod.spawnWave(1)
-            end
-            return
+        if (key == "return" or key == "kpenter") and World.gameOverTimer > 2.0 then
+            finishRun()
+        elseif key == "escape" then
+            finishRun()
         end
-        if key == "escape" then
-            World.state = "title"
-            AsteroidsMod.clear()
-            AsteroidsMod.spawnWave(1)
-            return
-        end
-    end
-
-    if key == "escape" then
-        love.event.quit()
     end
 end

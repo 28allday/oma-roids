@@ -8,15 +8,8 @@ Fonts.fontPath = nil
 Fonts.fontData = nil
 
 function Fonts.detectSystemFont()
-    local home = os.getenv("HOME")
-    local f = io.open(home .. "/.config/waybar/style.css", "r")
-    if not f then return nil end
-    local content = f:read("*a")
-    f:close()
-    local fontName = content:match("font%-family:%s*[\"']?([^;\"']+)")
-    if not fontName then return nil end
-    fontName = fontName:match("^%s*(.-)%s*$")
-    local handle = io.popen('fc-match "' .. fontName .. '" --format="%{file}"')
+    -- fontconfig is Omarchy's source of truth for the system monospace font
+    local handle = io.popen('fc-match monospace --format="%{file}" 2>/dev/null')
     if not handle then return nil end
     local path = handle:read("*a")
     handle:close()
@@ -32,7 +25,7 @@ function Fonts.init(scale)
     if h == Fonts.currentH then return end
     Fonts.currentH = h
 
-    if not Fonts.fontPath then
+    if Fonts.fontPath == nil then
         Fonts.fontPath = Fonts.detectSystemFont() or false
     end
     if Fonts.fontPath and not Fonts.fontData then

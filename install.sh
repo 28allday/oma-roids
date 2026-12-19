@@ -11,6 +11,7 @@ COMMENT="Classic vector arcade shooter with Omarchy theme integration"
 REPO_URL="https://github.com/28allday/oma-roids.git"
 
 INSTALL_DIR="$HOME/.local/share/$GAME_NAME"
+SAVE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/love/$GAME_NAME"
 DESKTOP_FILE="$HOME/.local/share/applications/$GAME_NAME.desktop"
 ICON_DIR="$HOME/.local/share/icons/hicolor"
 UNINSTALL_BIN="$HOME/.local/bin/$GAME_NAME-uninstall"
@@ -30,6 +31,7 @@ if [ "${1:-}" = "uninstall" ]; then
 
     [ -d "$INSTALL_DIR" ] && rm -rf "$INSTALL_DIR" && echo "Removed game files"
     [ -f "$UNINSTALL_BIN" ] && rm "$UNINSTALL_BIN" && echo "Removed uninstall command"
+    [ -d "$SAVE_DIR" ] && rm -rf "$SAVE_DIR" && echo "Removed saved high scores"
 
     command -v gtk-update-icon-cache &>/dev/null && gtk-update-icon-cache -f -t "$ICON_DIR" 2>/dev/null || true
     command -v omarchy-restart-walker &>/dev/null && omarchy-restart-walker 2>/dev/null || true
@@ -97,7 +99,7 @@ cat > "$DESKTOP_FILE" << EOF
 Type=Application
 Name=$DISPLAY_NAME
 Comment=$COMMENT
-Exec=uwsm app -- love $INSTALL_DIR
+Exec=uwsm app -- love "$INSTALL_DIR"
 Icon=$GAME_NAME
 Terminal=false
 Categories=Game;ArcadeGame;
@@ -109,20 +111,24 @@ EOF
 mkdir -p "$HOME/.local/bin"
 cat > "$UNINSTALL_BIN" << 'UNINSTALL'
 #!/bin/bash
-# Uninstall OMA-ROIDS
-SCRIPT_URL="https://raw.githubusercontent.com/28allday/oma-roids/master/install.sh"
-curl -sL "$SCRIPT_URL" | bash -s uninstall 2>/dev/null || bash "$HOME/.local/share/oma-roids/install.sh" uninstall 2>/dev/null || {
-    # Fallback: inline uninstall
-    rm -f "$HOME/.local/share/applications/oma-roids.desktop"
-    rm -rf "$HOME/.local/share/oma-roids"
-    for s in 16 32 48 64 128 256 512; do
-        rm -f "$HOME/.local/share/icons/hicolor/${s}x${s}/apps/oma-roids.png"
-    done
-    rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/oma-roids.svg"
-    rm -f "$HOME/.local/bin/oma-roids-uninstall"
-    command -v omarchy-restart-walker &>/dev/null && omarchy-restart-walker 2>/dev/null
-    echo "OMA-ROIDS uninstalled"
-}
+# Uninstall OMA-ROIDS using the installed copy of the script; nothing is
+# fetched from the network.
+LOCAL_SCRIPT="$HOME/.local/share/oma-roids/install.sh"
+if [ -f "$LOCAL_SCRIPT" ] && bash "$LOCAL_SCRIPT" uninstall; then
+    exit 0
+fi
+
+# Fallback: inline uninstall
+rm -f "$HOME/.local/share/applications/oma-roids.desktop"
+rm -rf "$HOME/.local/share/oma-roids"
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/love/oma-roids"
+for s in 16 32 48 64 128 256 512; do
+    rm -f "$HOME/.local/share/icons/hicolor/${s}x${s}/apps/oma-roids.png"
+done
+rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/oma-roids.svg"
+rm -f "$HOME/.local/bin/oma-roids-uninstall"
+command -v omarchy-restart-walker &>/dev/null && omarchy-restart-walker 2>/dev/null
+echo "OMA-ROIDS uninstalled"
 UNINSTALL
 chmod +x "$UNINSTALL_BIN"
 

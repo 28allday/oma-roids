@@ -48,7 +48,7 @@ function Saucers.update(dt, shipX, shipY)
             local def = DEFS[size]
             saucer = {
                 x = fromLeft and -20 or (World.GAME_W + 20),
-                y = math.random(80, World.GAME_H - 80),
+                y = World.randRange(80, World.GAME_H - 80),
                 vx = (fromLeft and 1 or -1) * def.speed,
                 vy = 0,
                 size = size,

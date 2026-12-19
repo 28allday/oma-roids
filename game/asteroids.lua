@@ -20,7 +20,8 @@ local function generateShape(baseRadius)
     for i = 1, NUM_VERTICES do
         local angle = (i - 1) / NUM_VERTICES * math.pi * 2
         angle = angle + (math.random() - 0.5) * 0.3
-        local r = baseRadius * (0.7 + math.random() * 0.6)
+        -- Stay close to the collision circle so hits look fair
+        local r = baseRadius * (0.85 + math.random() * 0.3)
         table.insert(verts, {math.cos(angle) * r, math.sin(angle) * r})
     end
     return verts
@@ -36,19 +37,26 @@ function Asteroids.init()
     active = {}
 end
 
-function Asteroids.spawnWave(wave)
+local SAFE_SPAWN_DIST = 200
+local speedMult = 1.0
+
+-- avoidX/avoidY: point to keep clear (the ship); defaults to the centre.
+function Asteroids.spawnWave(wave, avoidX, avoidY)
     local Waves = require("data.waves")
     local config = Waves.get(wave)
     local count = config.asteroidCount
-    local speedMult = config.speedMultiplier
+    speedMult = config.speedMultiplier
+    avoidX = avoidX or World.GAME_W / 2
+    avoidY = avoidY or World.GAME_H / 2
 
     for i = 1, count do
-        -- Spawn at edges, not near centre
         local x, y
-        repeat
-            x = math.random(0, World.GAME_W)
-            y = math.random(0, World.GAME_H)
-        until math.abs(x - World.GAME_W/2) > 150 or math.abs(y - World.GAME_H/2) > 150
+        for _ = 1, 50 do
+            x = math.random() * World.GAME_W
+            y = math.random() * World.GAME_H
+            local _, _, dist = World.wrappedDist(avoidX, avoidY, x, y)
+            if dist > SAFE_SPAWN_DIST then break end
+        end
 
         local angle = math.random() * math.pi * 2
         local speed = (SIZES.large.minSpeed + math.random() * (SIZES.large.maxSpeed - SIZES.large.minSpeed)) * speedMult
@@ -94,7 +102,7 @@ function Asteroids.destroy(idx)
         local info = SIZES[childSize]
         for c = 1, 2 do
             local angle = math.random() * math.pi * 2
-            local speed = info.minSpeed + math.random() * (info.maxSpeed - info.minSpeed)
+            local speed = (info.minSpeed + math.random() * (info.maxSpeed - info.minSpeed)) * speedMult
             table.insert(active, {
                 x = a.x, y = a.y,
                 vx = math.cos(angle) * speed,
@@ -114,6 +122,14 @@ end
 
 function Asteroids.count()
     return #active
+end
+
+-- Shots still needed to clear the field (a large rock takes 7, a medium 3).
+local WEIGHT = { large = 7, medium = 3, small = 1 }
+function Asteroids.remainingWork()
+    local total = 0
+    for _, a in ipairs(active) do total = total + WEIGHT[a.size] end
+    return total
 end
 
 function Asteroids.getAll()
@@ -156,10 +172,12 @@ function Asteroids.draw()
     for _, a in ipairs(active) do
         drawAsteroidAt(a, a.x, a.y)
         -- Wrap ghosts
-        if a.x < a.radius then drawAsteroidAt(a, a.x + W, a.y) end
-        if a.x > W - a.radius then drawAsteroidAt(a, a.x - W, a.y) end
-        if a.y < a.radius then drawAsteroidAt(a, a.x, a.y + H) end
-        if a.y > H - a.radius then drawAsteroidAt(a, a.x, a.y - H) end
+        local m = a.radius * 1.2
+        local ox = (a.x < m and W) or (a.x > W - m and -W) or 0
+        local oy = (a.y < m and H) or (a.y > H - m and -H) or 0
+        if ox ~= 0 then drawAsteroidAt(a, a.x + ox, a.y) end
+        if oy ~= 0 then drawAsteroidAt(a, a.x, a.y + oy) end
+        if ox ~= 0 and oy ~= 0 then drawAsteroidAt(a, a.x + ox, a.y + oy) end
     end
 end
 

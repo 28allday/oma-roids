@@ -72,6 +72,7 @@ end
 
 function Ship.die()
     ship.alive = false
+    ship.thrustOn = false
 end
 
 function Ship.respawn()
@@ -94,8 +95,8 @@ function Ship.hyperspace()
         return true  -- signal death
     end
 
-    ship.x = math.random(50, World.GAME_W - 50)
-    ship.y = math.random(50, World.GAME_H - 50)
+    ship.x = World.randRange(50, World.GAME_W - 50)
+    ship.y = World.randRange(50, World.GAME_H - 50)
     ship.vx = 0
     ship.vy = 0
     return false
@@ -134,7 +135,7 @@ function Ship.draw()
 
     local verts = Ship.getVertices()
 
-    -- Draw ship outline
+    -- Draw ship outline, plus wrapped copies when straddling an edge
     love.graphics.setColor(p.ship)
     love.graphics.setLineWidth(lw * 2)
     local pts = {}
@@ -145,6 +146,19 @@ function Ship.draw()
     table.insert(pts, verts[1][1])
     table.insert(pts, verts[1][2])
     love.graphics.line(pts)
+
+    local W, H, m = World.GAME_W, World.GAME_H, 20
+    local ox = (ship.x < m and W) or (ship.x > W - m and -W) or 0
+    local oy = (ship.y < m and H) or (ship.y > H - m and -H) or 0
+    local function ghost(dx, dy)
+        love.graphics.push()
+        love.graphics.translate(dx, dy)
+        love.graphics.line(pts)
+        love.graphics.pop()
+    end
+    if ox ~= 0 then ghost(ox, 0) end
+    if oy ~= 0 then ghost(0, oy) end
+    if ox ~= 0 and oy ~= 0 then ghost(ox, oy) end
 
     -- Thrust flame
     if ship.thrustOn then
@@ -171,8 +185,9 @@ function Ship.drawIcon(cx, cy, scale)
 
     local pts = {}
     for _, v in ipairs(SHAPE) do
-        local rx = cx + v[1] * scale
-        local ry = cy + v[2] * scale
+        -- Rotated a quarter turn so the icon points up like the ship
+        local rx = cx + v[2] * scale
+        local ry = cy - v[1] * scale
         table.insert(pts, rx)
         table.insert(pts, ry)
     end

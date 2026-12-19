@@ -13,8 +13,14 @@ local function hexToRGB(hex)
 end
 
 function Palette.loadFromSystem()
-    local path = os.getenv("HOME") .. "/.config/omarchy/current/theme/ghostty.conf"
-    local f = io.open(path, "r")
+    -- Omarchy 4 keeps the current theme under ~/.local/state; older releases
+    -- used ~/.config.
+    local home = os.getenv("HOME") or ""
+    local f
+    for _, dir in ipairs({ "/.local/state/omarchy/current/theme/", "/.config/omarchy/current/theme/" }) do
+        f = io.open(home .. dir .. "ghostty.conf", "r")
+        if f then break end
+    end
     if not f then
         theme.bg = {0, 0, 0}
         theme.fg = {1, 1, 1}

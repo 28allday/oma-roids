@@ -70,7 +70,8 @@ local function genSaucerLarge(t, p)
 end
 
 local function genSaucerSmall(t, p)
-    local freq = 350 + math.sin(2 * math.pi * 8 * t) * 80
+    -- 7.5 Hz wobble: a whole number of cycles in 0.4 s, so the loop is seamless
+    local freq = 350 + math.sin(2 * math.pi * 7.5 * t) * 80
     return math.sin(2 * math.pi * freq * t) * 0.25
 end
 
@@ -118,6 +119,21 @@ function Sounds.play(name)
     local src = sources[name]
     if not src then return end
     src:clone():play()
+end
+
+-- Keep one looping sound running; pass nil to silence it.
+local humName, humSource = nil, nil
+
+function Sounds.hum(name)
+    if name == humName then return end
+    if humSource then humSource:stop() end
+    humName, humSource = name, nil
+    local src = name and sources[name]
+    if src then
+        humSource = src:clone()
+        humSource:setLooping(true)
+        humSource:play()
+    end
 end
 
 return Sounds

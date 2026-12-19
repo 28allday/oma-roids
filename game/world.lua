@@ -1,3 +1,7 @@
+-- The playfield keeps a constant area but takes the window's shape, so what
+-- wraps is exactly what is visible at any aspect ratio.
+local BASE_AREA = 1024 * 768
+
 local World = {
     GAME_W = 1024,
     GAME_H = 768,
@@ -14,18 +18,18 @@ local World = {
     gameOverTimer = 0,
     screenW = 0,
     screenH = 0,
-    respawnTimer = 0,
-    waveTimer = 0,
 }
 
 function World.resize(w, h)
     if not w or not h then w, h = love.graphics.getDimensions() end
     World.screenW = w
     World.screenH = h
-    World.scale = w / World.GAME_W
-    World.visibleH = h / World.scale
+    World.scale = math.sqrt((w * h) / BASE_AREA)
+    World.GAME_W = w / World.scale
+    World.GAME_H = h / World.scale
+    World.visibleH = World.GAME_H
     World.offsetX = 0
-    World.offsetY = h - (World.GAME_H * World.scale)
+    World.offsetY = 0
 end
 
 function World.ensureScale()
@@ -71,11 +75,18 @@ function World.wrappedDist(x1, y1, x2, y2)
     return dx, dy, math.sqrt(dx*dx + dy*dy)
 end
 
+-- Uniform random number in [lo, hi]; safe when the range is empty or fractional.
+function World.randRange(lo, hi)
+    if hi <= lo then return (lo + hi) / 2 end
+    return lo + math.random() * (hi - lo)
+end
+
 function World.addScore(points)
     World.score = World.score + points
     while World.score >= World.nextExtraLife do
         World.lives = World.lives + 1
         World.nextExtraLife = World.nextExtraLife + 10000
+        World.extraLifeAwarded = true
     end
     if World.score > World.highScore then
         World.highScore = World.score

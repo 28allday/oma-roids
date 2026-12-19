@@ -1,4 +1,6 @@
 function love.conf(t)
+    -- Fixed save directory, so scores don't depend on the folder name
+    t.identity = "oma-roids"
     t.window.title = "OMA-ROIDS"
     t.window.width = 1024
     t.window.height = 768

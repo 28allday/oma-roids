@@ -26,6 +26,8 @@ Search **OMA-ROIDS** in your app launcher to play.
 oma-roids-uninstall
 ```
 
+This also removes your saved high scores.
+
 ## Controls
 
 | Key | Action |
@@ -35,7 +37,7 @@ oma-roids-uninstall
 | **Space** | Fire (max 4 bullets) |
 | **Shift** | Hyperspace (random teleport, 25% death risk) |
 | **Enter** | Start game |
-| **Escape** | Quit |
+| **Escape** | End the current run (quits from the title screen) |
 
 ## Gameplay
 
@@ -58,7 +60,7 @@ oma-roids-uninstall
 ## Omarchy Integration
 
 - **Theme colours** auto-detected from your active Omarchy theme
-- **System font** detected from your Waybar config
+- **System font** is your fontconfig monospace font (the one `omarchy font current` reports)
 - **Full-screen** via SUPER+F (Hyprland compositor)
 - Switch themes with `omarchy-theme-set` and relaunch — the game adapts
 
